@@ -46,7 +46,7 @@ from qt_api import (
     Qt, QObject, pyqtSlot, pyqtSignal, QThread, QTimer, QSize,
 )
 from qt_api import (
-    QApplication, QListView,
+    QApplication, QListView, QMessageBox,
     QComboBox, QDoubleSpinBox, QLabel, QPushButton, QLineEdit, QPlainTextEdit,
 )
 from qt_api import QColor, QImage, QPixmap, QIcon
@@ -58,6 +58,7 @@ from classes.app import get_app
 
 from windows.models.blender_model import BlenderModel
 from windows.color_picker import ColorPicker
+from windows.blender_font import BlenderFontPicker
 
 
 class BlenderListView(QListView):
@@ -90,6 +91,7 @@ class BlenderListView(QListView):
             return
 
         self._last_selected_index = selected
+        self.font_picker = None
         self.win.clear_effect_controls()
 
         # Assign a new unique id for each template selected
@@ -141,6 +143,10 @@ class BlenderListView(QListView):
                 widget = QPlainTextEdit()
                 widget.setPlainText(_(param["default"]).replace("\\n", "\n"))
                 widget.textChanged.connect(functools.partial(self.text_value_changed, widget, param))
+
+            elif param["type"] == "font":
+                self.params["fontname"] = "Bfont"
+                self.font_picker = widget = BlenderFontPicker(_)
 
             elif param["type"] == "dropdown":
                 # add value to dictionary
@@ -639,6 +645,13 @@ class BlenderListView(QListView):
         if self.win.blender_unavailable:
             return
         self.Cancel()
+        if self.font_picker is not None:
+            path = self.font_picker.font_path(info.USER_PATH)
+            if not path:
+                QMessageBox.warning(self.win, self.app._tr("Font Name"), self.app._tr(
+                    "Unable to locate this font for Blender. Choose another font or reset to Blender Default."))
+                return
+            self.params["fontname"] = path
         self.processing_mode(restore_focus=frame is None)
 
         # Init blender paths
@@ -727,6 +740,7 @@ class BlenderListView(QListView):
         self.project_fps_diff = round(fps_float / 25.0)
 
         # Init dictionary which holds the values to the template parameters
+        self.font_picker = None
         self.params = {}
 
         # Assign a new unique id for each template selected
